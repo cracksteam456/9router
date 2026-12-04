@@ -21,13 +21,12 @@ jobs:
 
       - name: Install dependencies
         run: |
+          (cd tests && npm install --no-audit --no-fund)
           npm install --no-audit --no-fund
           npm --prefix cli install --no-audit --no-fund
 
       - name: Run API Key & Quota Unit Tests
-        run: |
-          npm install -g --no-audit --no-fund vitest@4.1.12
-          (cd tests && vitest run --reporter=verbose unit/key-access-handlers.test.js unit/key-access-migration.test.js unit/key-limits-sharing.test.js)
+        run: npm --prefix tests test -- unit/key-access-handlers.test.js unit/key-access-migration.test.js unit/key-limits-sharing.test.js
 
       - name: Build and pack 9Router CLI
         run: npm run cli:pack
