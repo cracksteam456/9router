@@ -23,10 +23,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm --prefix cli install --no-audit --no-fund
-          (cd tests && rm -f package-lock.json && npm install --no-audit --no-fund)
 
       - name: Run API Key & Quota Unit Tests
-        run: npm --prefix tests test -- unit/key-access-handlers.test.js unit/key-access-migration.test.js unit/key-limits-sharing.test.js
+        run: (cd tests && npx --yes vitest@4.1.12 run --reporter=verbose unit/key-access-handlers.test.js unit/key-access-migration.test.js unit/key-limits-sharing.test.js)
 
       - name: Build and pack 9Router CLI
         run: npm run cli:pack
