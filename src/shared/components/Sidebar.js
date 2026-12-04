@@ -35,6 +35,7 @@ const debugItems = [
 ];
 
 const systemItems = [
+  { href: "/dashboard/warp-pool", label: "WARP Pool", icon: "vpn_lock" },
   { href: "/dashboard/proxy-pools", label: "Proxy Pools", icon: "lan" },
   { href: "/dashboard/skills", label: "Skills", icon: "extension" },
 ];

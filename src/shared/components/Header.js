@@ -106,6 +106,13 @@ const getPageInfo = (pathname) => {
       icon: "data_usage",
       breadcrumbs: [],
     };
+  if (pathname.includes("/warp-pool"))
+    return {
+      title: "WARP Pool",
+      description: "Standalone Cloudflare WARP multi-slot IP rotation for OpenCode",
+      icon: "vpn_lock",
+      breadcrumbs: [],
+    };
   if (pathname.includes("/mitm"))
     return {
       title: "MITM Proxy",

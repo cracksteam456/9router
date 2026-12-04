@@ -8,6 +8,7 @@ import { resolveSessionId } from "../utils/sessionManager.js";
 import { isMuseSparkModel } from "../providers/models/helpers.js";
 import { applyFingerprintTools } from "../utils/opencodeFingerprint.js";
 import { opencodeTlsFetch } from "../services/opencodeTlsClient.js";
+import { nativeWarpPool } from "../services/warpPool.js";
 import { ANTHROPIC_API_VERSION } from "../providers/shared.js";
 import {
   normalizeResponsesInput,
@@ -465,12 +466,17 @@ export class OpenCodeExecutor extends BaseExecutor {
   // URL through when one is). Fail-open: without wreq-js the request still goes
   // out on native fetch instead of erroring here.
   async execute(args) {
-    const credentials = this.prepareRequestCredentials(args);
+    let credentials = this.prepareRequestCredentials(args);
+    let activeWarpProxy = await nativeWarpPool.getActiveProxyUrl();
+    const maxWarpSwaps = Math.max(10, Math.min(nativeWarpPool.workers?.length || 12, 16));
+    let warpSwaps = 0;
+    let usedDirectFallback = false;
+
     const directFetch = (url, options, proxyUrl) => opencodeTlsFetch(url, {
       method: options.method,
       headers: options.headers,
       body: options.body,
-    }, { signal: options.signal, proxyUrl });
+    }, { signal: options.signal, proxyUrl: proxyUrl || activeWarpProxy });
     // wreq-js tunnels the proxy itself; adapters that cannot must stay on undici.
     directFetch.proxyCapable = true;
     const run = () => super.execute({ ...args, credentials, directFetch });
@@ -479,23 +485,92 @@ export class OpenCodeExecutor extends BaseExecutor {
     // Please try again later." even after the request passes the TLS gate, and
     // the OpenCode CLI retries it. Match that behaviour here: inspect a clone of
     // the body (a stream, so never read the original), retry transient overloads
-    // with backoff, and hand back every other response untouched.
+    // with backoff, and rotate native WARP pool IPs on 429/403 session limits.
     for (let attempt = 1; ; attempt++) {
-      const result = await run();
+      const releaseLease = activeWarpProxy ? nativeWarpPool.acquireLease(activeWarpProxy) : () => {};
+      args.signal?.addEventListener?.("abort", releaseLease, { once: true });
+      let result;
+      try {
+        result = await run();
+      } catch (err) {
+        releaseLease();
+        if (activeWarpProxy && warpSwaps < maxWarpSwaps && !args.signal?.aborted) {
+          warpSwaps++;
+          activeWarpProxy = nativeWarpPool.markFailedAndRotate(activeWarpProxy, `network:${err?.message || "err"}`);
+          args.log?.warn?.("WARP-POOL", `OpenCode transport error -> switched to ${activeWarpProxy || "direct"} (${warpSwaps}/${maxWarpSwaps})`);
+          continue;
+        }
+        throw err;
+      }
+
       const rejection = await classifyRejection(result?.response);
       if (rejection === "session") {
+        releaseLease();
         // A client-supplied native session is not ours to replace; this only
         // drops ids we minted, so the next request starts on a fresh one.
         if (forgetOpencodeSession(credentials[SESSION_FIELD])) {
           args.log?.debug?.("SESSION", `OpenCode ${result.response.status}: dropped cached session, next request re-mints`);
+        }
+        // If native WARP pool is active, seamlessly rotate to the next clean slot & retry!
+        if (activeWarpProxy && !args.signal?.aborted) {
+          result.response.body?.cancel?.().catch?.(() => {});
+          if (warpSwaps < maxWarpSwaps) {
+            warpSwaps++;
+            activeWarpProxy = nativeWarpPool.markFailedAndRotate(activeWarpProxy, `HTTP ${result.response.status}`);
+            if (activeWarpProxy) {
+              credentials = { ...credentials, [SESSION_FIELD]: generateSessionId() };
+              args.log?.warn?.("WARP-POOL", `OpenCode ${result.response.status} -> rotated IP to ${activeWarpProxy} & retrying (${warpSwaps}/${maxWarpSwaps})`);
+              continue;
+            }
+          } else {
+            nativeWarpPool.markFailedAndRotate(activeWarpProxy, `HTTP ${result.response.status}`);
+          }
+          if (!usedDirectFallback) {
+            usedDirectFallback = true;
+            activeWarpProxy = "";
+            credentials = { ...credentials, [SESSION_FIELD]: generateSessionId() };
+            args.log?.warn?.("WARP-POOL", `WARP slots exhausted (${warpSwaps}/${maxWarpSwaps}) -> trying direct ISP fallback`);
+            continue;
+          }
         }
         return result;
       }
       // A disconnected client should not keep the retry loop (and the free lane)
       // busy for another ~20 s.
       if (rejection !== "overload" || attempt >= OPENCODE_OVERLOAD_ATTEMPTS || args.signal?.aborted) {
+        if (result?.response?.body && typeof result.response.body.getReader === "function") {
+          const reader = result.response.body.getReader();
+          const trackedBody = new ReadableStream({
+            async pull(controller) {
+              try {
+                const { done, value } = await reader.read();
+                if (done) {
+                  releaseLease();
+                  controller.close();
+                  return;
+                }
+                controller.enqueue(value);
+              } catch (err) {
+                releaseLease();
+                controller.error(err);
+              }
+            },
+            cancel(reason) {
+              releaseLease();
+              return reader.cancel(reason).catch(() => {});
+            },
+          });
+          result.response = new Response(trackedBody, {
+            status: result.response.status,
+            statusText: result.response.statusText,
+            headers: result.response.headers,
+          });
+        } else {
+          releaseLease();
+        }
         return result;
       }
+      releaseLease();
       // Release the discarded 429 instead of leaving its stream half-read.
       result.response.body?.cancel?.().catch?.(() => {});
       args.log?.debug?.("RETRY", `OpenCode free lane overloaded, retry ${attempt}/${OPENCODE_OVERLOAD_ATTEMPTS - 1}`);
