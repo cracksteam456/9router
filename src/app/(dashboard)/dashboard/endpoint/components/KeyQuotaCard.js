@@ -1,0 +1,164 @@
+"use client";
+
+import { useState } from "react";
+
+function formatResetDuration(sec) {
+  if (!sec || sec <= 0) return "now";
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${Math.max(1, m)}m`;
+}
+
+function formatCompactTokens(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return num.toLocaleString();
+}
+
+function QuotaBar({ label, valueText, pct, subText }) {
+  const clamped = Math.min(100, Math.max(0, pct));
+  const barColor =
+    clamped >= 100 ? "bg-red-500" : clamped >= 75 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-medium text-text-main">{label}</span>
+        <span className="font-mono text-text-muted">
+          {valueText}
+          {subText ? ` · ${subText}` : ""}
+        </span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${clamped}%` }} />
+      </div>
+    </div>
+  );
+}
+
+const STATUS_BADGE = {
+  active: { label: "Active", cls: "bg-emerald-500/15 text-emerald-500" },
+  paused: { label: "Paused", cls: "bg-orange-500/15 text-orange-500" },
+  expired: { label: "Expired", cls: "bg-red-500/15 text-red-500" },
+  exhausted: { label: "Limit Reached", cls: "bg-red-500/15 text-red-500" },
+};
+
+export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
+  const [copiedCurl, setCopiedCurl] = useState(false);
+  const quota = apiKey.quota;
+  const statusKey = quota?.status || (apiKey.isActive === false ? "paused" : "active");
+  const statusInfo = STATUS_BADGE[statusKey] || STATUS_BADGE.active;
+  const planLabel = (quota?.plan || apiKey.limits?.plan || "custom").toUpperCase();
+
+  const tokenWindows = quota?.token_windows || [];
+  const dailyTokens = quota?.daily_tokens;
+  const dailyRequests = quota?.daily_requests;
+  const periodTokens = quota?.period_tokens;
+  const totals = quota?.totals;
+
+  const hasBars =
+    tokenWindows.length > 0 ||
+    dailyTokens?.limit_per_day != null ||
+    dailyRequests?.limit_per_day != null ||
+    periodTokens?.limit != null;
+
+  const handleCopyUsageCurl = async () => {
+    const origin = endpointUrl ? endpointUrl.replace(/\/v1\/?$/, "") : window.location.origin;
+    const cmd = `curl "${origin}/v1/usage" -H "Authorization: Bearer ${apiKey.key}"`;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopiedCurl(true);
+      setTimeout(() => setCopiedCurl(false), 1800);
+    } catch {}
+  };
+
+  return (
+    <div className="mt-2.5 rounded-lg border border-black/10 bg-black/[0.02] p-2.5 dark:border-white/10 dark:bg-white/[0.02]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${statusInfo.cls}`}>
+            {statusInfo.label}
+          </span>
+          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
+            {planLabel}
+          </span>
+          {totals && (
+            <span className="text-[11px] text-text-muted">
+              {totals.requests_total.toLocaleString()} req · {formatCompactTokens(totals.tokens_total)} tokens
+            </span>
+          )}
+          {apiKey.limits?.expiresAt && (
+            <span className="text-[11px] text-text-muted">
+              · Exp {new Date(apiKey.limits.expiresAt).toLocaleDateString()}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={handleCopyUsageCurl}
+            className="text-[11px] text-text-muted hover:text-primary"
+            title="Copy GET /v1/usage curl command"
+          >
+            {copiedCurl ? "Copied /v1/usage" : "Copy /v1/usage"}
+          </button>
+          <button
+            type="button"
+            className="font-medium text-primary hover:underline"
+            onClick={onEditLimits}
+          >
+            Plan &amp; Limits
+          </button>
+        </div>
+      </div>
+
+      {hasBars ? (
+        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {tokenWindows.map((tw) => (
+            <QuotaBar
+              key={tw.kind}
+              label={`${Math.round(tw.window_sec / 3600)}h Window Tokens`}
+              valueText={`${formatCompactTokens(tw.used_tokens)} / ${formatCompactTokens(tw.limit_tokens)}`}
+              pct={tw.limit_tokens > 0 ? (tw.used_tokens / tw.limit_tokens) * 100 : 0}
+              subText={tw.resets_in_sec > 0 ? `resets ${formatResetDuration(tw.resets_in_sec)}` : ""}
+            />
+          ))}
+
+          {dailyTokens?.limit_per_day != null && (
+            <QuotaBar
+              label="Daily Tokens"
+              valueText={`${formatCompactTokens(dailyTokens.used_today)} / ${formatCompactTokens(dailyTokens.limit_per_day)}`}
+              pct={(dailyTokens.used_today / dailyTokens.limit_per_day) * 100}
+              subText={`resets ${formatResetDuration(dailyTokens.resets_in_sec)}`}
+            />
+          )}
+
+          {dailyRequests?.limit_per_day != null && (
+            <QuotaBar
+              label="Daily Requests"
+              valueText={`${dailyRequests.used_today.toLocaleString()} / ${dailyRequests.limit_per_day.toLocaleString()}`}
+              pct={(dailyRequests.used_today / dailyRequests.limit_per_day) * 100}
+              subText={`resets ${formatResetDuration(dailyRequests.resets_in_sec)}`}
+            />
+          )}
+
+          {periodTokens?.limit != null && (
+            <QuotaBar
+              label={`Token Budget (${periodTokens.period})`}
+              valueText={`${formatCompactTokens(periodTokens.used)} / ${formatCompactTokens(periodTokens.limit)}`}
+              pct={(periodTokens.used / periodTokens.limit) * 100}
+            />
+          )}
+        </div>
+      ) : (
+        <div className="mt-1.5 text-[11px] text-text-muted">
+          Unlimited quota · {totals ? `${totals.requests_today.toLocaleString()} req / ${formatCompactTokens(dailyTokens?.used_today || 0)} tokens today` : "0 today"}
+        </div>
+      )}
+    </div>
+  );
+}

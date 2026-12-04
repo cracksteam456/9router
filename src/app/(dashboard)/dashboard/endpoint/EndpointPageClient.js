@@ -19,8 +19,14 @@ import StatusAlert from "./components/StatusAlert";
 import Tooltip from "./components/Tooltip";
 import SecurityWarning from "./components/SecurityWarning";
 import KeyAccessControls from "./components/KeyAccessControls";
+import KeyLimitsModal from "./components/KeyLimitsModal";
+import KeyQuotaCard from "./components/KeyQuotaCard";
+import { KEY_PLAN_PRESETS } from "@/shared/utils/keyLimits";
 export default function APIPageClient({ machineId }) {
   const [keys, setKeys] = useState([]);
+  const [editingKeyLimits, setEditingKeyLimits] = useState(null);
+  const [newKeyPlan, setNewKeyPlan] = useState("custom");
+  const [newKeyDays, setNewKeyDays] = useState("");
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
@@ -619,10 +625,25 @@ export default function APIPageClient({ machineId }) {
     if (!newKeyName.trim()) return;
 
     try {
+      const preset = KEY_PLAN_PRESETS[newKeyPlan];
+      const payload = { name: newKeyName };
+      const expIso = newKeyDays ? new Date(Date.now() + Number(newKeyDays) * 86400 * 1000).toISOString() : null;
+      if ((preset && newKeyPlan !== "custom") || expIso) {
+        payload.limits = {
+          plan: preset?.plan || "custom",
+          shortWindowTokens: preset?.shortWindowTokens ?? null,
+          shortWindowSec: preset?.shortWindowSec || 18000,
+          dailyTokenLimit: preset?.dailyTokenLimit ?? null,
+          dailyRequestLimit: preset?.dailyRequestLimit ?? null,
+          tokenLimit: preset?.tokenLimit ?? null,
+          tokenPeriod: preset?.tokenPeriod || "lifetime",
+          expiresAt: expIso,
+        };
+      }
       const res = await fetch("/api/keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newKeyName }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
 
@@ -630,6 +651,8 @@ export default function APIPageClient({ machineId }) {
         setCreatedKey(data.key);
         await fetchData();
         setNewKeyName("");
+        setNewKeyPlan("custom");
+        setNewKeyDays("");
         setShowAddModal(false);
       }
     } catch (error) {
@@ -1053,9 +1076,11 @@ export default function APIPageClient({ machineId }) {
                   <p className="text-xs text-text-muted mt-1">
                     Created {new Date(key.createdAt).toLocaleDateString()}
                   </p>
-                  {key.isActive === false && (
-                    <p className="text-xs text-orange-500 mt-1">Paused</p>
-                  )}
+                  <KeyQuotaCard
+                    apiKey={key}
+                    endpointUrl={currentEndpoint}
+                    onEditLimits={() => setEditingKeyLimits(key)}
+                  />
                   <KeyAccessControls
                     apiKey={key}
                     onChange={(access) => handleUpdateKeyAccess(key.id, access)}
@@ -1102,6 +1127,17 @@ export default function APIPageClient({ machineId }) {
         )}
       </Card>
 
+      {editingKeyLimits && (
+        <KeyLimitsModal
+          apiKey={editingKeyLimits}
+          onClose={() => setEditingKeyLimits(null)}
+          onSaved={(updated) => {
+            setKeys((previous) => previous.map((key) => key.id === updated.id ? updated : key));
+            setEditingKeyLimits(null);
+          }}
+        />
+      )}
+
       {/* Add Key Modal */}
       <Modal
         isOpen={showAddModal}
@@ -1109,6 +1145,8 @@ export default function APIPageClient({ machineId }) {
         onClose={() => {
           setShowAddModal(false);
           setNewKeyName("");
+          setNewKeyPlan("custom");
+          setNewKeyDays("");
         }}
       >
         <div className="flex flex-col gap-4">
@@ -1116,8 +1154,52 @@ export default function APIPageClient({ machineId }) {
             label="Key Name"
             value={newKeyName}
             onChange={(e) => setNewKeyName(e.target.value)}
-            placeholder="Production Key"
+            placeholder="Friend / Team Key"
           />
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-text-muted">Plan Preset</div>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(KEY_PLAN_PRESETS).map(([key, preset]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setNewKeyPlan(key)}
+                  className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                    newKeyPlan === key
+                      ? "border-primary bg-primary/10 text-primary font-semibold"
+                      : "border-black/10 dark:border-white/10 text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  <div>{preset.label}</div>
+                  <div className="mt-0.5 text-[10px] opacity-75">{preset.subtitle}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-text-muted">Expiration</div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "Never", val: "" },
+                { label: "7 days", val: "7" },
+                { label: "30 days", val: "30" },
+                { label: "90 days", val: "90" },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setNewKeyDays(opt.val)}
+                  className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                    newKeyDays === opt.val
+                      ? "border-primary bg-primary/10 text-primary font-semibold"
+                      : "border-black/10 dark:border-white/10 text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex gap-2">
             <Button onClick={handleCreateKey} fullWidth disabled={!newKeyName.trim()}>
               Create
@@ -1126,6 +1208,8 @@ export default function APIPageClient({ machineId }) {
               onClick={() => {
                 setShowAddModal(false);
                 setNewKeyName("");
+                setNewKeyPlan("custom");
+                setNewKeyDays("");
               }}
               variant="ghost"
               fullWidth
