@@ -320,7 +320,8 @@ export default function WarpPoolPage() {
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-text-main">
               <span className="material-symbols-outlined text-[18px] text-primary">tune</span>
-              <span>Pool Capacity (1 – {status?.maxPoolSize || 200} IPs)</span>
+              <span>Pool Capacity</span>
+              <span className="text-xs font-normal text-text-muted">(1 – {status?.maxPoolSize || 200} IPs)</span>
             </div>
             <p className="mt-0.5 text-xs text-text-muted">
               Set any slot count (~15 MB RAM/slot, est. ~{Math.max(1, Number(desiredSize || targetPoolSize)) * 15} MB). Scaling up provisions new WARP accounts safely in the background without interrupting active streams.
@@ -426,12 +427,12 @@ export default function WarpPoolPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: "all", label: `All (${slots.length})` },
-            { id: "ready", label: `Ready (${readyCount})` },
-            { id: "refreshing", label: `Refreshing / Queued (${refreshingCount})` },
-            { id: "cooldown", label: `Cooldown (${cooldownCount})` },
-            { id: "waiting", label: `Wait Streams (${waitingStreamsCount})` },
-            { id: "offline", label: `Offline (${offlineCount})` },
+            { id: "all", label: "All", count: slots.length },
+            { id: "ready", label: "Ready", count: readyCount },
+            { id: "refreshing", label: "Refreshing / Queued", count: refreshingCount },
+            { id: "cooldown", label: "Cooldown", count: cooldownCount },
+            { id: "waiting", label: "Wait Streams", count: waitingStreamsCount },
+            { id: "offline", label: "Offline", count: offlineCount },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -443,7 +444,7 @@ export default function WarpPoolPage() {
                   : "bg-black/5 text-text-muted hover:text-text-main dark:bg-white/5"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span> <span>({tab.count})</span>
             </button>
           ))}
         </div>

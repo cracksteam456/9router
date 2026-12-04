@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, Input, Modal } from "@/shared/components";
 import { DEFAULT_KEY_LIMITS, KEY_PLAN_PRESETS, validateKeyLimits } from "@/shared/utils/keyLimits";
+import { translate } from "@/i18n/runtime";
 
 function toLocalInput(iso) {
   if (!iso) return "";
@@ -102,7 +103,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
   }
 
   return (
-    <Modal isOpen size="xl" title={`Plan & Quota for ${apiKey.name}`} onClose={() => { if (!saving && !resetting) onClose(); }}>
+    <Modal isOpen size="xl" title={`${translate("Plan & Quota for")} ${apiKey.name}`} onClose={() => { if (!saving && !resetting) onClose(); }}>
       <form onSubmit={save} className="flex flex-col gap-5">
         <div>
           <div className="mb-2 text-sm font-medium text-text-muted">Quick Plan Presets</div>
@@ -135,7 +136,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
               step="1"
               value={shortWindowTokens}
               onChange={(e) => setShortWindowTokens(e.target.value)}
-              placeholder="Unlimited"
+              placeholder={translate("Unlimited")}
             />
             <select
               className="w-full rounded-[8px] border border-border-subtle bg-surface-2 px-2.5 py-1.5 text-xs text-text-main"
@@ -157,7 +158,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
             step="1"
             value={dailyRequestLimit}
             onChange={(e) => setDailyRequestLimit(e.target.value)}
-            placeholder="Unlimited"
+            placeholder={translate("Unlimited")}
             hint="Resets daily at 00:00 UTC"
           />
 
@@ -169,7 +170,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
             step="1"
             value={dailyTokenLimit}
             onChange={(e) => setDailyTokenLimit(e.target.value)}
-            placeholder="Unlimited"
+            placeholder={translate("Unlimited")}
           />
 
           <div className="flex flex-col gap-1">
@@ -181,7 +182,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
               step="1"
               value={tokenLimit}
               onChange={(e) => setTokenLimit(e.target.value)}
-              placeholder="Unlimited"
+              placeholder={translate("Unlimited")}
             />
             <select
               className="w-full rounded-[8px] border border-border-subtle bg-surface-2 px-2.5 py-1.5 text-xs text-text-main"

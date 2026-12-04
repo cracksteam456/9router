@@ -19,7 +19,7 @@ function formatCompactTokens(n) {
   return num.toLocaleString();
 }
 
-function QuotaBar({ label, valueText, pct, subText }) {
+function QuotaBar({ label, valueText, pct, resetDuration }) {
   const clamped = Math.min(100, Math.max(0, pct));
   const barColor =
     clamped >= 100 ? "bg-red-500" : clamped >= 75 ? "bg-amber-500" : "bg-emerald-500";
@@ -28,8 +28,14 @@ function QuotaBar({ label, valueText, pct, subText }) {
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-text-main">{label}</span>
         <span className="font-mono text-text-muted">
-          {valueText}
-          {subText ? ` · ${subText}` : ""}
+          <span>{valueText}</span>
+          {resetDuration ? (
+            <>
+              <span> · </span>
+              <span>resets</span>
+              <span> {resetDuration}</span>
+            </>
+          ) : null}
         </span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
@@ -92,7 +98,9 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
           )}
           {apiKey.limits?.expiresAt && (
             <span className="text-sm text-text-muted">
-              · Exp {new Date(apiKey.limits.expiresAt).toLocaleDateString()}
+              <span>· </span>
+              <span>Expires</span>
+              <span> {new Date(apiKey.limits.expiresAt).toLocaleDateString()}</span>
             </span>
           )}
         </div>
@@ -121,10 +129,15 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
           {tokenWindows.map((tw) => (
             <QuotaBar
               key={tw.kind}
-              label={`${Math.round(tw.window_sec / 3600)}h Window Tokens`}
+              label={
+                <>
+                  <span>{Math.round(tw.window_sec / 3600)}h</span>{" "}
+                  <span>Window Tokens</span>
+                </>
+              }
               valueText={`${formatCompactTokens(tw.used_tokens)} / ${formatCompactTokens(tw.limit_tokens)}`}
               pct={tw.limit_tokens > 0 ? (tw.used_tokens / tw.limit_tokens) * 100 : 0}
-              subText={tw.resets_in_sec > 0 ? `resets ${formatResetDuration(tw.resets_in_sec)}` : ""}
+              resetDuration={tw.resets_in_sec > 0 ? formatResetDuration(tw.resets_in_sec) : ""}
             />
           ))}
 
@@ -133,7 +146,7 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
               label="Daily Tokens"
               valueText={`${formatCompactTokens(dailyTokens.used_today)} / ${formatCompactTokens(dailyTokens.limit_per_day)}`}
               pct={(dailyTokens.used_today / dailyTokens.limit_per_day) * 100}
-              subText={`resets ${formatResetDuration(dailyTokens.resets_in_sec)}`}
+              resetDuration={formatResetDuration(dailyTokens.resets_in_sec)}
             />
           )}
 
@@ -142,13 +155,17 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
               label="Daily Requests"
               valueText={`${dailyRequests.used_today.toLocaleString()} / ${dailyRequests.limit_per_day.toLocaleString()}`}
               pct={(dailyRequests.used_today / dailyRequests.limit_per_day) * 100}
-              subText={`resets ${formatResetDuration(dailyRequests.resets_in_sec)}`}
+              resetDuration={formatResetDuration(dailyRequests.resets_in_sec)}
             />
           )}
 
           {periodTokens?.limit != null && (
             <QuotaBar
-              label={`Token Budget (${periodTokens.period})`}
+              label={
+                <>
+                  <span>Token Budget</span> ({periodTokens.period})
+                </>
+              }
               valueText={`${formatCompactTokens(periodTokens.used)} / ${formatCompactTokens(periodTokens.limit)}`}
               pct={(periodTokens.used / periodTokens.limit) * 100}
             />
@@ -156,7 +173,16 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
         </div>
       ) : (
         <div className="mt-2.5 text-sm text-text-muted">
-          Unlimited quota · {totals ? `${totals.requests_today.toLocaleString()} req / ${formatCompactTokens(dailyTokens?.used_today || 0)} tokens today` : "0 today"}
+          <span>Unlimited quota</span>
+          <span> · </span>
+          {totals ? (
+            <>
+              <span>{totals.requests_today.toLocaleString()} req / {formatCompactTokens(dailyTokens?.used_today || 0)} </span>
+              <span>tokens today</span>
+            </>
+          ) : (
+            <span>0 today</span>
+          )}
         </div>
       )}
     </div>
