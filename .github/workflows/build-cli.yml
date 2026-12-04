@@ -23,7 +23,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm --prefix cli install --no-audit --no-fund
-          npm --prefix tests ci --no-audit --no-fund
+          (cd tests && rm -f package-lock.json && npm install --no-audit --no-fund)
 
       - name: Run API Key & Quota Unit Tests
         run: npm --prefix tests test -- unit/key-access-handlers.test.js unit/key-access-migration.test.js unit/key-limits-sharing.test.js
