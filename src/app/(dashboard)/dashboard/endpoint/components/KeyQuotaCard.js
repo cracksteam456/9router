@@ -24,15 +24,15 @@ function QuotaBar({ label, valueText, pct, subText }) {
   const barColor =
     clamped >= 100 ? "bg-red-500" : clamped >= 75 ? "bg-amber-500" : "bg-emerald-500";
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-medium text-text-main">{label}</span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-text-main">{label}</span>
         <span className="font-mono text-text-muted">
           {valueText}
           {subText ? ` · ${subText}` : ""}
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
         <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${clamped}%` }} />
       </div>
     </div>
@@ -76,39 +76,39 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
   };
 
   return (
-    <div className="mt-2.5 rounded-lg border border-black/10 bg-black/[0.02] p-2.5 dark:border-white/10 dark:bg-white/[0.02]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${statusInfo.cls}`}>
+    <div className="mt-3 rounded-xl border border-black/10 bg-black/[0.02] p-4 dark:border-white/10 dark:bg-white/[0.02]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`rounded-md px-2 py-0.5 text-xs font-semibold uppercase ${statusInfo.cls}`}>
             {statusInfo.label}
           </span>
-          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
+          <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-semibold uppercase text-primary">
             {planLabel}
           </span>
           {totals && (
-            <span className="text-[11px] text-text-muted">
+            <span className="text-sm text-text-muted">
               {totals.requests_total.toLocaleString()} req · {formatCompactTokens(totals.tokens_total)} tokens
             </span>
           )}
           {apiKey.limits?.expiresAt && (
-            <span className="text-[11px] text-text-muted">
+            <span className="text-sm text-text-muted">
               · Exp {new Date(apiKey.limits.expiresAt).toLocaleDateString()}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleCopyUsageCurl}
-            className="text-[11px] text-text-muted hover:text-primary"
+            className="rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-primary/40 hover:text-primary dark:border-white/10"
             title="Copy GET /v1/usage curl command"
           >
             {copiedCurl ? "Copied /v1/usage" : "Copy /v1/usage"}
           </button>
           <button
             type="button"
-            className="font-medium text-primary hover:underline"
+            className="rounded-lg bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/25"
             onClick={onEditLimits}
           >
             Plan &amp; Limits
@@ -117,7 +117,7 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
       </div>
 
       {hasBars ? (
-        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {tokenWindows.map((tw) => (
             <QuotaBar
               key={tw.kind}
@@ -155,7 +155,7 @@ export default function KeyQuotaCard({ apiKey, endpointUrl, onEditLimits }) {
           )}
         </div>
       ) : (
-        <div className="mt-1.5 text-[11px] text-text-muted">
+        <div className="mt-2.5 text-sm text-text-muted">
           Unlimited quota · {totals ? `${totals.requests_today.toLocaleString()} req / ${formatCompactTokens(dailyTokens?.used_today || 0)} tokens today` : "0 today"}
         </div>
       )}

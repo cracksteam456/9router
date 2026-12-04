@@ -102,24 +102,24 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
   }
 
   return (
-    <Modal isOpen title={`Plan & Quota for ${apiKey.name}`} onClose={() => { if (!saving && !resetting) onClose(); }}>
-      <form onSubmit={save} className="flex flex-col gap-4">
+    <Modal isOpen size="xl" title={`Plan & Quota for ${apiKey.name}`} onClose={() => { if (!saving && !resetting) onClose(); }}>
+      <form onSubmit={save} className="flex flex-col gap-5">
         <div>
-          <div className="mb-1.5 text-xs font-medium text-text-muted">Quick Plan Presets</div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mb-2 text-sm font-medium text-text-muted">Quick Plan Presets</div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {Object.entries(KEY_PLAN_PRESETS).map(([key, preset]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
+                className={`rounded-xl border px-3 py-2.5 text-left text-sm transition-colors ${
                   plan === key
                     ? "border-primary bg-primary/10 text-primary font-semibold"
                     : "border-border-subtle bg-black/5 text-text-muted hover:text-text-main dark:bg-white/5"
                 }`}
               >
                 <div>{preset.label}</div>
-                <div className="mt-0.5 text-[10px] opacity-75">{preset.subtitle}</div>
+                <div className="mt-0.5 text-xs opacity-80">{preset.subtitle}</div>
               </button>
             ))}
           </div>
@@ -204,7 +204,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
             value={expiresAt}
             onChange={(e) => setExpiresAt(e.target.value)}
           />
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             {[
               { label: "+7 days", days: 7 },
               { label: "+30 days", days: 30 },
@@ -214,7 +214,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
                 key={p.days}
                 type="button"
                 onClick={() => setExpiresAt(addDaysLocal(p.days))}
-                className="rounded border border-border-subtle px-2 py-0.5 text-[11px] text-text-muted hover:text-text-main"
+                className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-muted hover:text-text-main"
               >
                 {p.label}
               </button>
@@ -222,7 +222,7 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved }) {
             <button
               type="button"
               onClick={() => setExpiresAt("")}
-              className="rounded border border-border-subtle px-2 py-0.5 text-[11px] text-text-muted hover:text-text-main"
+              className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-muted hover:text-text-main"
             >
               Never
             </button>

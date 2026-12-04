@@ -1141,6 +1141,7 @@ export default function APIPageClient({ machineId }) {
       {/* Add Key Modal */}
       <Modal
         isOpen={showAddModal}
+        size="lg"
         title="Create API Key"
         onClose={() => {
           setShowAddModal(false);
@@ -1149,7 +1150,7 @@ export default function APIPageClient({ machineId }) {
           setNewKeyDays("");
         }}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
           <Input
             label="Key Name"
             value={newKeyName}
@@ -1157,28 +1158,28 @@ export default function APIPageClient({ machineId }) {
             placeholder="Friend / Team Key"
           />
           <div>
-            <div className="mb-1.5 text-xs font-medium text-text-muted">Plan Preset</div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="mb-2 text-sm font-medium text-text-muted">Plan Preset</div>
+            <div className="grid grid-cols-2 gap-2.5">
               {Object.entries(KEY_PLAN_PRESETS).map(([key, preset]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setNewKeyPlan(key)}
-                  className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                  className={`rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors ${
                     newKeyPlan === key
                       ? "border-primary bg-primary/10 text-primary font-semibold"
                       : "border-black/10 dark:border-white/10 text-text-muted hover:text-text-main"
                   }`}
                 >
                   <div>{preset.label}</div>
-                  <div className="mt-0.5 text-[10px] opacity-75">{preset.subtitle}</div>
+                  <div className="mt-0.5 text-xs opacity-80">{preset.subtitle}</div>
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-1.5 text-xs font-medium text-text-muted">Expiration</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="mb-2 text-sm font-medium text-text-muted">Expiration</div>
+            <div className="flex flex-wrap gap-2">
               {[
                 { label: "Never", val: "" },
                 { label: "7 days", val: "7" },
@@ -1189,7 +1190,7 @@ export default function APIPageClient({ machineId }) {
                   key={opt.label}
                   type="button"
                   onClick={() => setNewKeyDays(opt.val)}
-                  className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                  className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     newKeyDays === opt.val
                       ? "border-primary bg-primary/10 text-primary font-semibold"
                       : "border-black/10 dark:border-white/10 text-text-muted hover:text-text-main"
