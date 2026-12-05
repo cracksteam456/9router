@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedPortalUser, unauthorizedPortalResponse } from "@/lib/auth/portalRequest";
+import { getAuthenticatedPortalUser, getAuthenticatedPortalUserWithHash, unauthorizedPortalResponse } from "@/lib/auth/portalRequest";
 import { hashPortalPassword, verifyPortalPassword } from "@/lib/auth/portalSession";
 import {
   getPortalUserUsageSummary,
@@ -29,7 +29,7 @@ export async function GET() {
 }
 
 export async function PATCH(request) {
-  const user = await getAuthenticatedPortalUser();
+  const user = await getAuthenticatedPortalUserWithHash();
   if (!user) return unauthorizedPortalResponse();
 
   try {

@@ -20,7 +20,16 @@ export async function createNodeSqliteAdapter(filePath) {
   const Database = sqlite.DatabaseSync;
   const db = new Database(filePath);
 
-  db.exec(PRAGMA_SQL);
+  try {
+    db.exec(PRAGMA_SQL);
+    db.exec("CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  } catch (err) {
+    // Docker overlayfs / tmpfs may reject WAL or mmap with disk I/O error
+    const safePragmas = PRAGMA_SQL
+      .replace(/PRAGMA\s+journal_mode\s*=\s*WAL\s*;/i, "PRAGMA journal_mode = DELETE;")
+      .replace(/PRAGMA\s+mmap_size\s*=\s*\d+\s*;/i, "PRAGMA mmap_size = 0;");
+    db.exec(safePragmas);
+  }
 
   const stmtCache = new Map();
   function prepare(sql) {

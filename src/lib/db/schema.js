@@ -3,7 +3,7 @@
 // pre-change safety backup in migrate.js: when the stored version is lower,
 // one lightweight DB backup is taken before applying schema changes. Forgetting
 // to bump only skips that backup — it does NOT break the additive auto-sync.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const PRAGMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -91,8 +91,7 @@ export const TABLES = {
       userId: "TEXT",
     },
     indexes: [
-      "CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key)",
-      "CREATE INDEX IF NOT EXISTS idx_ak_user ON apiKeys(userId)",
+      "CREATE INDEX IF NOT EXISTS idx_ak_user ON apiKeys(userId, createdAt DESC)",
     ],
   },
   combos: {
@@ -136,6 +135,7 @@ export const TABLES = {
       "CREATE INDEX IF NOT EXISTS idx_uh_provider ON usageHistory(provider)",
       "CREATE INDEX IF NOT EXISTS idx_uh_model ON usageHistory(model)",
       "CREATE INDEX IF NOT EXISTS idx_uh_conn ON usageHistory(connectionId)",
+      "CREATE INDEX IF NOT EXISTS idx_uh_apikey_ts ON usageHistory(apiKey, timestamp DESC)",
     ],
   },
   usageDaily: {
@@ -159,7 +159,10 @@ export const TABLES = {
       createdAt: "TEXT NOT NULL",
       updatedAt: "TEXT NOT NULL",
     },
-    indexes: ["CREATE INDEX IF NOT EXISTS idx_pu_email ON portalUsers(email)"],
+    indexes: [
+      "CREATE INDEX IF NOT EXISTS idx_pu_email ON portalUsers(email)",
+      "CREATE INDEX IF NOT EXISTS idx_pu_created ON portalUsers(createdAt DESC)",
+    ],
   },
   portalTransactions: {
     columns: {
@@ -188,6 +191,7 @@ export const TABLES = {
       expiresAt: "TEXT",
       createdAt: "TEXT NOT NULL",
     },
+    indexes: ["CREATE INDEX IF NOT EXISTS idx_rc_created ON redeemCodes(createdAt DESC)"],
   },
   requestDetails: {
     columns: {
