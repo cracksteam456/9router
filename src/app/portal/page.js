@@ -963,4 +963,43 @@ export default function UserPortalPage() {
                     <input
                       type="text"
                       value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="w-full rounded-lg border border-[#2c3035] bg-[#1c1e20] px-3 py-2 text-sm text-[#e0e4e8] focus:border-[#22c55e] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium text-[#8a9299]">
+                      Current password (only to change password)
+                    </label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="w-full rounded-lg border border-[#2c3035] bg-[#1c1e20] px-3 py-2 text-sm text-[#e0e4e8] focus:border-[#22c55e] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium text-[#8a9299]">New password</label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full rounded-lg border border-[#2c3035] bg-[#1c1e20] px-3 py-2 text-sm text-[#e0e4e8] focus:border-[#22c55e] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busyAction}
+                    className="rounded-lg bg-[#22c55e] px-4 py-2 text-[13px] font-semibold text-[#04130a] transition hover:bg-[#4ade80] disabled:opacity-50"
+                  >
+                    {busyAction ? "Saving..." : "Save changes"}
+                  </button>
+                </form>
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
