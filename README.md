@@ -23,6 +23,10 @@
 
 ---
 
+> **Fork Maintenance & AI Handoff**: See [AI_MAINTENANCE.md](./AI_MAINTENANCE.md) for instructions on syncing updates from `decolua/9router`, building via GitHub Actions, deploying on Windows, and preserving WARP Pool / Key Limits / Vietnamese i18n.
+
+---
+
 ## 🤔 Why 9Router?
 
 **Stop wasting money, tokens and hitting limits:**
