@@ -16,6 +16,7 @@ function rowToKey(row) {
     createdAt: row.createdAt,
     access: keyAccessFromColumns(row.accessRestricted, row.accessAllow),
     limits: parseJson(row.limits, DEFAULT_KEY_LIMITS),
+    userId: row.userId || null,
   };
 }
 
@@ -38,7 +39,7 @@ export async function getApiKeyByKey(key) {
   return rowToKey(row);
 }
 
-export async function createApiKey(name, machineId, { limits = DEFAULT_KEY_LIMITS, access = KEY_ACCESS_UNRESTRICTED } = {}) {
+export async function createApiKey(name, machineId, { limits = DEFAULT_KEY_LIMITS, access = KEY_ACCESS_UNRESTRICTED, userId = null } = {}) {
   if (!machineId) throw new Error("machineId is required");
   const db = await getAdapter();
   const { generateApiKeyWithMachine } = await import("@/shared/utils/apiKey");
@@ -52,11 +53,12 @@ export async function createApiKey(name, machineId, { limits = DEFAULT_KEY_LIMIT
     createdAt: new Date().toISOString(),
     access,
     limits,
+    userId,
   };
   const cols = keyAccessToColumns(access);
   db.run(
-    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, accessRestricted, accessAllow, limits) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [apiKey.id, apiKey.key, apiKey.name, apiKey.machineId, 1, apiKey.createdAt, cols.accessRestricted, cols.accessAllow, JSON.stringify(limits)]
+    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, accessRestricted, accessAllow, limits, userId) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [apiKey.id, apiKey.key, apiKey.name, apiKey.machineId, 1, apiKey.createdAt, cols.accessRestricted, cols.accessAllow, JSON.stringify(limits), userId]
   );
   return apiKey;
 }

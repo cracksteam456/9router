@@ -3,7 +3,7 @@
 // pre-change safety backup in migrate.js: when the stored version is lower,
 // one lightweight DB backup is taken before applying schema changes. Forgetting
 // to bump only skips that backup — it does NOT break the additive auto-sync.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const PRAGMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -88,8 +88,12 @@ export const TABLES = {
       accessRestricted: "INTEGER DEFAULT 0",
       accessAllow: "TEXT",
       limits: "TEXT",
+      userId: "TEXT",
     },
-    indexes: ["CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key)"],
+    indexes: [
+      "CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key)",
+      "CREATE INDEX IF NOT EXISTS idx_ak_user ON apiKeys(userId)",
+    ],
   },
   combos: {
     columns: {
@@ -138,6 +142,51 @@ export const TABLES = {
     columns: {
       dateKey: "TEXT PRIMARY KEY",
       data: "TEXT NOT NULL",
+    },
+  },
+  portalUsers: {
+    columns: {
+      id: "TEXT PRIMARY KEY",
+      email: "TEXT UNIQUE NOT NULL",
+      name: "TEXT NOT NULL",
+      passwordHash: "TEXT NOT NULL",
+      role: "TEXT DEFAULT 'user'",
+      plan: "TEXT DEFAULT 'free'",
+      planExpiresAt: "TEXT",
+      walletBalance: "REAL DEFAULT 0",
+      useWalletAfterLimits: "INTEGER DEFAULT 0",
+      isActive: "INTEGER DEFAULT 1",
+      createdAt: "TEXT NOT NULL",
+      updatedAt: "TEXT NOT NULL",
+    },
+    indexes: ["CREATE INDEX IF NOT EXISTS idx_pu_email ON portalUsers(email)"],
+  },
+  portalTransactions: {
+    columns: {
+      id: "TEXT PRIMARY KEY",
+      userId: "TEXT NOT NULL",
+      type: "TEXT NOT NULL",
+      amount: "REAL NOT NULL",
+      balanceAfter: "REAL NOT NULL",
+      description: "TEXT",
+      reference: "TEXT",
+      createdAt: "TEXT NOT NULL",
+    },
+    indexes: [
+      "CREATE INDEX IF NOT EXISTS idx_pt_user ON portalTransactions(userId, createdAt DESC)",
+    ],
+  },
+  redeemCodes: {
+    columns: {
+      code: "TEXT PRIMARY KEY",
+      kind: "TEXT NOT NULL",
+      amount: "REAL DEFAULT 0",
+      plan: "TEXT",
+      durationDays: "INTEGER DEFAULT 30",
+      maxUses: "INTEGER DEFAULT 1",
+      usedCount: "INTEGER DEFAULT 0",
+      expiresAt: "TEXT",
+      createdAt: "TEXT NOT NULL",
     },
   },
   requestDetails: {

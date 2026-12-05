@@ -31,6 +31,9 @@ const PUBLIC_API_PATHS = [
   "/api/auth/saml",
   "/api/version",
   "/api/settings/require-login",
+  "/api/portal/auth",
+  "/api/portal/catalog",
+  "/api/portal/me",
 ];
 
 // Public top-level prefixes (LLM API endpoints with their own API key auth).
@@ -91,6 +94,7 @@ const LOCAL_ONLY_PATHS = [
   "/api/headroom/start",
   "/api/headroom/stop",
   "/api/headroom/proxy",
+  "/api/warp-pool",
 ];
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
@@ -277,11 +281,6 @@ export async function proxy(request) {
     }
 
     return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  // Redirect / to /dashboard if logged in, or /dashboard if it's the root
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();

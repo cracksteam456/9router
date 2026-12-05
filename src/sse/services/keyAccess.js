@@ -23,7 +23,9 @@
 // The check runs before any credential lookup, so a denied request never
 // touches a provider account.
 import { getApiKeyByKey, getApiKeyQuotaStatus, getApiKeyTokenUsage } from "@/lib/db/repos/apiKeysRepo.js";
+import { getPortalUserUsageSummary } from "@/lib/db/repos/portalRepo.js";
 import { hasAnyKeyLimit } from "@/shared/utils/keyLimits.js";
+import { isFreeModelId } from "@/shared/utils/portalPlans.js";
 import { getCombos } from "@/lib/db/repos/combosRepo.js";
 import { getModelInfo, getComboModels } from "./model.js";
 import { resolveProviderId } from "@/shared/constants/providers.js";
@@ -74,7 +76,7 @@ export async function getKeyAccessContext(request) {
   const record = await getApiKeyByKey(apiKey);
   if (!record) return null;
   const restricted = record.access?.restricted === true;
-  const hasLimits = hasAnyKeyLimit(record.limits);
+  const hasLimits = hasAnyKeyLimit(record.limits) || Boolean(record.userId);
   if (!restricted && !hasLimits) return null;
   return {
     keyId: record.id,
@@ -86,7 +88,7 @@ export async function getKeyAccessContext(request) {
   };
 }
 
-async function enforceKeyLimits(ctx) {
+async function enforceKeyLimits(ctx, requestedModel = "") {
   const record = ctx?.limitedKey;
   if (!record) return null;
   if (!record.isActive) return errorResponse(401, "API key is paused");
@@ -94,6 +96,43 @@ async function enforceKeyLimits(ctx) {
   const limits = record.limits || {};
   const { expiresAt, tokenLimit, dailyTokenLimit, dailyRequestLimit, shortWindowTokens } = limits;
   if (expiresAt && now >= new Date(expiresAt)) return errorResponse(401, "API key expired");
+
+  if (record.userId) {
+    const summary = await getPortalUserUsageSummary(record.userId, now);
+    if (!summary || !summary.user?.isActive) {
+      return errorResponse(401, "User account is inactive");
+    }
+    const keySpend = Number(summary.per_key_spend_30d?.[record.key] || 0);
+    if (limits.monthlySpendUsd != null && keySpend >= Number(limits.monthlySpendUsd)) {
+      return errorResponse(429, "API key monthly spending cap reached");
+    }
+    const user = summary.user;
+    const isFree = isFreeModelId(requestedModel);
+    if (isFree) {
+      if (summary.daily_free_tokens.used_today >= summary.daily_free_tokens.limit_per_day) {
+        if (!(user.useWalletAfterLimits && user.walletBalance > 0)) {
+          return errorResponse(429, "Daily free-model token quota exhausted", {
+            "Retry-After": String(summary.daily_free_tokens.resets_in_sec || 3600),
+          });
+        }
+      }
+    } else {
+      if (user.plan === "free") {
+        if (user.walletBalance <= 0) {
+          return errorResponse(429, "Free plan covers free models only. Upgrade plan or top up wallet.");
+        }
+      } else {
+        for (const w of summary.windows || []) {
+          if (w.limit_usd > 0 && w.used_usd >= w.limit_usd) {
+            if (!(user.useWalletAfterLimits && user.walletBalance > 0)) {
+              const retryAfter = w.resets_in_sec > 0 ? { "Retry-After": String(w.resets_in_sec) } : null;
+              return errorResponse(429, `Plan ${w.kind} limit reached`, retryAfter);
+            }
+          }
+        }
+      }
+    }
+  }
 
   const hasExtendedCaps = dailyTokenLimit != null || dailyRequestLimit != null || shortWindowTokens != null;
   if (!hasExtendedCaps) {
@@ -169,7 +208,7 @@ export function keyAccessDeniedResponse(ctx, requested) {
  * @returns {Promise<Response|null>} a 403 Response, or null when allowed.
  */
 export async function enforceKeyAccess(ctx, requested) {
-  const limited = await enforceKeyLimits(ctx);
+  const limited = await enforceKeyLimits(ctx, requested);
   if (limited || !ctx || ctx.restricted === false) return limited;
   if (typeof requested !== "string" || !requested) return keyAccessDeniedResponse(ctx, String(requested ?? ""));
   const sets = await getAllowSets(ctx);
@@ -187,7 +226,7 @@ export async function enforceKeyAccess(ctx, requested) {
  * an unverifiable target is not an allowed one.
  */
 export async function enforceKeyAccessResolved(ctx, requested, provider, model) {
-  const limited = await enforceKeyLimits(ctx);
+  const limited = await enforceKeyLimits(ctx, requested || (provider ? `${provider}/${model ?? ""}` : ""));
   if (limited || !ctx || ctx.restricted === false) return limited;
   const label = requested || (provider ? `${provider}/${model ?? ""}` : "");
   if (!provider || !model) return keyAccessDeniedResponse(ctx, label);
@@ -200,7 +239,7 @@ export async function enforceKeyAccessResolved(ctx, requested, provider, model) 
  * @param {string[]|null} comboModels - routing's own combo resolution for `requested`
  */
 export async function enforceKeyAccessProvider(ctx, requested, comboModels) {
-  const limited = await enforceKeyLimits(ctx);
+  const limited = await enforceKeyLimits(ctx, requested);
   if (limited || !ctx || ctx.restricted === false) return limited;
   if (typeof requested !== "string" || !requested) return keyAccessDeniedResponse(ctx, String(requested ?? ""));
   const sets = await getAllowSets(ctx);
